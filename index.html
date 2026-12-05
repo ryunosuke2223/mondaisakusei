@@ -6,6 +6,7 @@
 <title>おうち学習 問題メーカー</title>
 <style>
   :root{
+    color-scheme: light;
     --bg:#f6f8fc; --card:#ffffff; --text:#1f2937; --muted:#6b7280;
     --primary:#4f46e5; --primary-dark:#4338ca; --line:#dbe2ea;
     --soft:#eef2ff; --success:#15803d; --danger:#b91c1c;
@@ -40,8 +41,10 @@
   label{display:block;font-weight:800;margin-bottom:7px}
   select,input[type="number"]{
     width:100%;padding:11px 12px;border:1px solid var(--line);
-    border-radius:11px;background:#fff;font-size:16px
+    border-radius:11px;background:#fff;color:#1f2937;font-size:16px;
+    -webkit-text-fill-color:#1f2937;
   }
+  select option{background:#fff;color:#1f2937}
   .checkline{display:flex;align-items:center;gap:8px;min-height:44px}
   input[type="checkbox"]{width:19px;height:19px}
   .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
@@ -70,6 +73,7 @@
     display:flex;align-items:center;font-size:22px
   }
   .math-expression{white-space:nowrap;font-size:clamp(15px,2vw,22px)}
+  .math-expression{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
   .num{display:inline-block;min-width:35px;color:#64748b;font-weight:700}
   .answer{margin-left:10px;color:var(--success);font-weight:900}
   .hidden{display:none!important}
@@ -136,10 +140,10 @@
         <div>
           <label for="operation">計算</label>
           <select id="operation" onchange="refreshMathControls()">
-            <option value="add">足し算（＋）</option>
-            <option value="sub">引き算（－）</option>
-            <option value="mixed">足し算・引き算ミックス（＋－）</option>
-            <option value="mul" selected>かけ算（×）</option>
+            <option value="add">虫食い・足し算（＋）</option>
+            <option value="sub">虫食い・引き算（－）</option>
+            <option value="mixed" selected>虫食い・足し算と引き算ミックス（＋－）</option>
+            <option value="mul">虫食い・かけ算（×）</option>
             <option value="div">わり算（÷）</option>
           </select>
         </div>
@@ -178,14 +182,14 @@
         <button class="action ghost" onclick="printProblems(false)">🖨️ 問題だけ印刷</button>
         <button class="action ghost" onclick="printProblems(true)">🖨️ 答えつき印刷</button>
       </div>
-      <div class="small">足し算・引き算は3項式です。ミックスでは1問の中に＋と－が両方入り、途中の答えもマイナスになりません。かけ算は1の段を除外します。わり算は「あまりなし」を基本にしています。「あまりありも出す」にチェックすると混在します。</div>
+      <div class="small">足し算・引き算は3項式の虫食い算（□に入る数を考える問題）です。ミックスでは1問の中に＋と－が両方入ります。途中の計算結果もマイナスになりません。かけ算も虫食い算で、1×□・□×1など「1の段」は出ません。わり算は従来どおりの計算問題です。</div>
       <div id="mathError" class="error"></div>
     </div>
 
     <div class="card" id="mathPaper">
       <div class="problem-header">
         <h2>算数プリント</h2>
-        <span class="badge" id="mathBadge">2桁 × 1桁 / 20問</span>
+        <span class="badge" id="mathBadge">虫食い・＋－ミックス / 20問</span>
       </div>
       <div class="problem-grid" id="mathProblems"></div>
     </div>
@@ -329,15 +333,21 @@ function generateMath(){
       const result = ops[1]==='＋' ? intermediate+c : intermediate-c;
       // 引き算の途中経過も答えも、負の数にならないようにする。
       if(intermediate < 0 || result < 0) continue;
-      expression = `${a} ${ops[0]} ${b} ${ops[1]} ${c}`;
+      // 3つの数のうち1つだけを隠す。結果は問題に表示する。
+      const values = [a,b,c];
+      const hiddenIndex = randInt(0,2);
+      answer = String(values[hiddenIndex]);
+      values[hiddenIndex] = '□';
+      expression = `${values[0]} ${ops[0]} ${values[1]} ${ops[1]} ${values[2]} ＝ ${result}`;
       key = expression;
-      answer = String(result);
     }else if(op==='mul'){
       a=randomNDigit(ld); b=randomNDigit(rd);
       if(a===1 || b===1) continue; // 1×n / n×1 は出題しない
-      expression=`${a} × ${b}`;
+      const product = a*b;
+      const hideLeft = Math.random()<0.5;
+      expression = hideLeft ? `□ × ${b} ＝ ${product}` : `${a} × □ ＝ ${product}`;
       key=expression;
-      answer=String(a*b);
+      answer=String(hideLeft ? a : b);
     }else{
       b=randomNDigit(rd);
       if(allowRemainder && Math.random()<0.5){
@@ -354,7 +364,7 @@ function generateMath(){
         const q=randInt(qmin,qmax);
         a=b*q; answer=String(q);
       }
-      expression=`${a} ÷ ${b}`;
+      expression=`${a} ÷ ${b} ＝`;
       key=expression;
     }
     if(seen.has(key)) continue;
@@ -368,14 +378,14 @@ function generateMath(){
   questions.forEach((q,i)=>{
     const row=document.createElement('div');
     row.className='problem';
-    row.innerHTML=`<span class="num">${i+1}.</span><span class="math-expression">${q.expression} ＝</span> <span class="answer ${mathAnswersVisible?'':'hidden'}">${q.answer}</span>`;
+    row.innerHTML=`<span class="num">${i+1}.</span><span class="math-expression">${q.expression}</span> <span class="answer ${mathAnswersVisible?'':'hidden'}">${op==='div' ? q.answer : `（□＝${q.answer}）`}</span>`;
     box.appendChild(row);
   });
   const labels={add:'＋ ＋',sub:'－ －',mixed:'＋・－ ミックス',mul:'×',div:'÷'};
   document.getElementById('mathBadge').textContent =
     ['add','sub','mixed'].includes(op)
-      ? `${ld}桁 ${labels[op]} ${rd}桁・${rd}桁 / ${questions.length}問`
-      : `${ld}桁 ${labels[op]} ${rd}桁 / ${questions.length}問`;
+      ? `虫食い ${ld}桁 ${labels[op]} ${rd}桁・${rd}桁 / ${questions.length}問`
+      : `${op==='mul'?'虫食い ':''}${ld}桁 ${labels[op]} ${rd}桁 / ${questions.length}問`;
 }
 
 function shuffle(arr){
